@@ -87,6 +87,19 @@
   .chip .t-mini{display:inline}
 }
 
+/*  ปุ่มกางกลุ่มที่ซ่อนไว้ · เส้นประบอกว่ายังมีของต่อจากนี้ ไม่ใช่กลุ่มอาการอีกกลุ่ม  */
+.chip-more{border-style:dashed; color:var(--ink-3)}
+.chip-more .n{background:transparent; color:var(--ink-3); font-family:var(--f-mono)}
+/* กางออกแล้วตัวเลขจำนวนที่ซ่อนไม่มีความหมาย */
+.chipbar.is-open .chip-more .n{display:none}
+/* จอกว้างปุ่มกรองอยู่ครบในบรรทัดเดียวสองบรรทัด ไม่ต้องมีปุ่มกาง */
+@media (min-width:700px){ .chip-more{display:none} }
+/*  จอมือถือโชว์แค่ ทั้งหมด กับสามกลุ่มแรก ที่เหลืออยู่หลังปุ่ม ดูกลุ่มอื่น
+    ตัวเลือก [data-cat] กันไม่ให้ปุ่มกางโดนซ่อนไปด้วย เพราะมันไม่มีแอตทริบิวต์นี้  */
+@media (max-width:699px){
+  .chipbar:not(.is-open) .chip[data-cat]:nth-child(n+5){display:none}
+}
+
 /*  แถวผลลัพธ์ */
 .rows{display:grid; gap:.75rem; margin-top:1rem}
 .rows>li{min-width:0}
@@ -110,7 +123,7 @@
   transition:transform var(--d2) var(--ez);
 }
 /* กล่องผลการค้นหา ตอนเอาเมาส์ชี้หรือโฟกัสด้วยคีย์บอร์ด */
-.row:hover,.row:focus-visible{transform:translateY(-4px);
+.row:hover,.row:focus-visible{
   border-color:var(--primary);
   box-shadow:var(--sh-2)}
 .row:hover::before,.row:focus-visible::before{transform:scaleY(1)}
@@ -154,12 +167,22 @@
 .rescard,.res-wide{max-width:52rem; margin-inline:auto}
 .rescard{overflow:hidden;
   background:var(--surface); border:1.5px solid var(--line); border-radius:var(--r-xl); box-shadow:var(--sh-2)}
-.res-hero{position:relative; padding:1.4rem clamp(1.1rem,3vw,1.7rem) 1.2rem;
-  background:linear-gradient(180deg,var(--tint) 0%,transparent 100%)}
-.res-badges{display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem}
-.res-title{font-size:clamp(1.5rem,3.4vw,2.15rem); line-height:1.25}
-/* เลขทะเบียนในป้าย · ตัวเลขกว้างเท่ากันทุกตัว จะได้ไม่ขยับ */
-.pill b{font-family:var(--f-head); font-weight:600; font-variant-numeric:tabular-nums}
+.res-hero{position:relative; padding:clamp(2.4rem,5.5vw,3.2rem) clamp(1.1rem,3vw,1.7rem) 1.4rem;
+  background:var(--tint); border-bottom:1px solid var(--tint-line)}
+/* ชื่อยามาก่อน ป้ายสถานะและเลขทะเบียนตามมาเป็นแถวรอง */
+/* ขั้นต่ำสุด 22px ไม่ใช่ 24 เพราะที่ 24 ชื่อยายาวขึ้นบรรทัดใหม่กลางคำ
+   เช่น เปป / เปอร์มินท์ ลดลงสองขั้นแล้วชื่อส่วนใหญ่อยู่บรรทัดเดียวจบ */
+.res-title{font-size:clamp(1.375rem,3.4vw,2.15rem); line-height:1.25}
+.res-badges{display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; margin-top:.85rem}
+.res-badges .speak{margin-inline-start:auto}
+@media (max-width:699px){
+  /* จอแคบ ปุ่มฟังข้อมูลยาอยู่ต่อจากเลขทะเบียน ไม่ต้องดีดไปสุดขอบขวา */
+  .res-badges .speak{margin-inline-start:0}
+}
+/* ลายเซ็นของเว็บนี้ · เลขทะเบียน อย. เซ็ตด้วยตัวพิมพ์กว้างเท่ากัน
+   เหมือนบรรทัดเลขทะเบียนที่พิมพ์อยู่บนกล่องยาจริง */
+.pill b{font-family:var(--f-mono); font-weight:500; font-size:.94em;
+  letter-spacing:.01em; font-variant-numeric:tabular-nums}
 
 /* ===== เอกสารกำกับยา · ป้ายหัวข้ออยู่ซ้าย เนื้อหาอยู่ขวา เหมือนที่พิมพ์บนกล่อง ===== */
 .resdoc{padding:.6rem clamp(1.1rem,3vw,1.7rem) 1.6rem}
@@ -213,7 +236,9 @@
 .notice{display:flex; gap:.85rem; align-items:flex-start; padding:1.15rem 1.25rem;
   border-radius:var(--r); border:1.5px solid var(--info-line); background:var(--info-bg)}
 .notice>svg{width:1.35rem; height:1.35rem; flex:0 0 auto; margin-top:.15rem; color:var(--info)}
-.notice h4{font-size:1.05rem; margin-bottom:.35rem}
+/* หัวข้อในกล่องนี้เป็น h2 เพราะเป็นหัวข้อย่อยถัดจาก h1 ของหน้า
+   แต่ขนาดต้องเท่าเดิม ไม่ใช่ขนาด h2 ปกติ */
+.notice :where(h2,h3,h4){font-size:1.05rem; line-height:1.5; margin-bottom:.35rem}
 .notice p,.notice li{font-size:.98rem; color:var(--ink-2); line-height:1.75}
 .notice ul{display:grid; gap:.4rem; margin:.45rem 0 0; padding:0; list-style:none}
 .notice li{display:flex; gap:.6rem; align-items:flex-start}

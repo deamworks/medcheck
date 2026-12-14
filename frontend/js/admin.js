@@ -905,7 +905,7 @@ function formPane(ico, title, body) {
         svg('back') + 'กลับไปที่รายการ</button>' +
     '</p>' +
     '<section class="adcard is-edit is-pane">' +
-      '<h3 class="cardhd">' + svg(ico) + esc(title) + '</h3>' +
+      '<h2 class="cardhd">' + svg(ico) + esc(title) + '</h2>' +
       body +
     '</section>';
 }

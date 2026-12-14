@@ -218,6 +218,12 @@ async function loadFromFile() {
   const res = await fetch('/data/drugs.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error('โหลดข้อมูลยาไม่สำเร็จ (รหัส ' + res.status + ')');
   const db = await res.json();
+  // ไฟล์ข้อมูลในเครื่องไม่มีชื่อย่อของกลุ่มอาการ เติมจาก CAT_META ให้เหมือนตอนดึงผ่าน API
+  // ไม่เติมแล้วปุ่มกรองบนจอแคบจะขึ้นชื่อเต็ม กินพื้นที่หลายบรรทัด
+  (db.categories || []).forEach(c => {
+    const meta = CAT_META[c.name] || CAT_META[c.short] || {};
+    if (!c.mini) c.mini = meta.mini || meta.short || c.short || c.name;
+  });
   dataSource = 'file';
   return db;
 }
