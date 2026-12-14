@@ -307,6 +307,14 @@
   color:var(--ink-2); font:inherit; font-family:var(--f-head); font-weight:600;
   font-size:var(--ad-fs-lb); line-height:1.55; cursor:pointer}
 .adbar .catsel:focus{border-color:var(--primary); box-shadow:0 0 0 4px var(--tint); outline:none}
+/* ลูกศรวาดเอง เหมือนช่องเลือกในฟอร์ม · ของเดิมใช้ลูกศรของเบราว์เซอร์
+   ซึ่งไปเกาะขอบขวาสุด พอกรอบเป็นทรงแคปซูลมุมโค้งก็เลยดูชิดขอบจนอึดอัด */
+.adbar .catsel{appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
+                   linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:calc(100% - 1.5rem) 55%, calc(100% - 1.15rem) 55%;
+  background-size:.38rem .38rem,.38rem .38rem; background-repeat:no-repeat;
+  padding-inline-end:2.95rem}
 
 
 /* ===== ตารางรายการยา ===== */

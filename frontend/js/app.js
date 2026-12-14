@@ -144,12 +144,14 @@ function initReveal(scope) {
       entries.forEach((en, i) => {
         if (!en.isIntersecting) return;
         // หน่วงเฉพาะตัวที่เพิ่งโผล่จากขอบล่าง
-        const fromEdge = en.boundingClientRect.top > innerHeight * 0.6;
-        en.target.style.setProperty('--rd', fromEdge ? Math.min(i, 5) * 60 + 'ms' : '0ms');
+        const fromEdge = en.boundingClientRect.top > innerHeight * 0.75;
+        en.target.style.setProperty('--rd', fromEdge ? Math.min(i, 3) * 45 + 'ms' : '0ms');
         en.target.classList.add('in');
         io.unobserve(en.target);
       });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      // เริ่มแสดงตั้งแต่ยังอยู่ใต้ขอบจอราวหนึ่งในห้าของความสูงจอ
+      // ของเดิมรอให้โผล่ขึ้นมาแล้ว 8% ถึงเริ่ม เลื่อนเร็ว ๆ จึงเห็นแถบว่างคาตาอยู่ครู่หนึ่ง
+    }, { rootMargin: '0px 0px 22% 0px', threshold: 0 });
   }
 
   // สิ่งที่อยู่ในจอตั้งแต่แรก แสดงทันที
@@ -506,28 +508,52 @@ function runSearch() {
   $('#qClear').hidden = !q;
 }
 
+/*  จำนวนกลุ่มอาการที่โชว์ไว้บนจอมือถือ ที่เหลือซ่อนหลังปุ่ม ดูกลุ่มอื่น
+    ปุ่มกรองเจ็ดปุ่มกินพื้นที่ห้าบรรทัด ดันผลการค้นหาตกขอบจอไปเกือบหมด  */
+const CHIP_SHOWN = 3;
+
+// กาง หรือ ยุบ ปุ่มกรองที่ซ่อนไว้
+function toggleChips(force) {
+  const bar = $('#chipbar'), btn = $('#chipMore');
+  if (!bar || !btn) return;
+  const open = force === undefined ? !bar.classList.contains('is-open') : force;
+  bar.classList.toggle('is-open', open);
+  btn.setAttribute('aria-expanded', String(open));
+  $('.t', btn).textContent = open ? 'ย่อลง' : 'ดูกลุ่มอื่น';
+}
+
 // ปรับปุ่มกรองกลุ่มอาการ
 function syncChips() {
-  $$('#chipbar [data-cat]').forEach(b =>
-    b.setAttribute('aria-pressed', String(b.dataset.cat === sState.cat)));
+  const btns = $$('#chipbar [data-cat]');
+  btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === sState.cat)));
+  // กลุ่มที่เลือกอยู่ต้องมองเห็นเสมอ ถ้าอยู่ในส่วนที่ซ่อน ให้กางออกเอง
+  if (btns.findIndex(b => b.dataset.cat === sState.cat) > CHIP_SHOWN) toggleChips(true);
 }
 
 // วาดหน้าค้นหา
 function renderSearch(pre) {
   if (!sBound) {
 
+    const cats = DB.categories.slice().sort((a, b) => a.order - b.order);
     $('#chipbar').innerHTML =
       '<button class="chip" type="button" data-cat="" aria-pressed="true">' +
         'ทั้งหมด<span class="n">' + DB.brands.length + '</span></button>' +
-      DB.categories.slice().sort((a, b) => a.order - b.order).map(c =>
+      cats.map(c =>
         // ชื่อเต็มกับชื่อย่ออยู่ในปุ่มเดียวกัน สลับด้วย CSS
         '<button class="chip" type="button" data-cat="' + esc(c.id) + '" aria-pressed="false">' +
           '<span class="t-full">' + esc(c.short) + '</span>' +
           '<span class="t-mini">' + esc(c.mini || c.short) + '</span>' +
           '<span class="n">' + brandsInCat(c.id).length + '</span></button>'
-      ).join('');
+      ).join('') +
+      // ปุ่มกางกลุ่มที่เหลือ · CSS ซ่อนปุ่มนี้ไว้บนจอกว้าง เพราะที่นั่นปุ่มกรองอยู่ครบบรรทัดเดียว
+      (cats.length > CHIP_SHOWN
+        ? '<button class="chip chip-more" type="button" id="chipMore" aria-expanded="false">' +
+            '<span class="t">ดูกลุ่มอื่น</span>' +
+            '<span class="n">+' + (cats.length - CHIP_SHOWN) + '</span></button>'
+        : '');
 
     $('#chipbar').addEventListener('click', e => {
+      if (e.target.closest('#chipMore')) { toggleChips(); return; }
       const b = e.target.closest('[data-cat]');
       if (!b) return;
       sState.cat = b.dataset.cat;
@@ -983,21 +1009,22 @@ function renderRecent() {
     ห้ามสลับลำดับ ผู้ใช้ถือกล่องยาอยู่ในมือแล้วไล่สายตาเทียบทีละบรรทัด
     เส้นทางเก่าอย่าง /drug/:id/dose ยังเปิดได้ แค่ไม่มีแท็บให้สลับแล้ว  */
 
-// ส่วนหัว · สถานะ หมวดหมู่ และเลขทะเบียน อยู่แถวเดียวกันเหนือชื่อยา
+// ส่วนหัว · ชื่อยามาก่อน แล้วค่อยสถานะ หมวดหมู่ และเลขทะเบียน
+// บนจอมือถือ ป้ายสามแถวเคยดันชื่อยาลงไปเกินครึ่งจอ และโปรแกรมอ่านหน้าจอก็ควรอ่านชื่อยาเป็นสิ่งแรก
 function detailHead(b, c, ct) {
   const ok = b.status === 'active';
   return '<div class="res-hero">' +
+    // ใต้ชื่อยาไม่มีบรรทัดอะไรแล้ว · ชื่อสามัญซ้ำกับหัวข้อตัวยาสำคัญที่อยู่ถัดลงไป
+    '<h1 class="res-title">' + esc(thName(b.productName)) + '</h1>' +
     '<div class="res-badges">' +
       (ok ? '<span class="pill pill-ok">' + svg('check-c') + 'ขึ้นทะเบียน อย. แล้ว</span>'
           : '<span class="pill pill-bad">' + svg('ban') + 'ยกเลิกทะเบียนแล้ว</span>') +
       (ct ? '<span class="pill pill-red">' + esc(ct.short) + '</span>' : '') +
       '<span class="pill pill-grey">เลขทะเบียน <b>' + esc(b.regNo) + '</b></span>' +
-      (TTS_OK ? '<button class="speak" type="button" id="readDrug" aria-pressed="false" ' +
-                  'style="margin-inline-start:auto">' + svg('speaker') +
+      (TTS_OK ? '<button class="speak" type="button" id="readDrug" aria-pressed="false">' +
+                  svg('speaker') +
                   '<span>ฟังข้อมูลยา</span></button>' : '') +
     '</div>' +
-    // ใต้ชื่อยาไม่มีบรรทัดอะไรแล้ว · ชื่อสามัญซ้ำกับหัวข้อตัวยาสำคัญที่อยู่ถัดลงไป
-    '<h1 class="res-title">' + esc(thName(b.productName)) + '</h1>' +
   '</div>';
 }
 
@@ -1497,7 +1524,7 @@ function verifyBrand(brandId, host) {
   box.setAttribute('aria-live', 'polite');
   box.innerHTML =
     '<span class="vfy-spin" aria-hidden="true"></span>' +
-    '<div><h4>กำลังตรวจสอบทะเบียนกับ อย.</h4>' +
+    '<div><h2>กำลังตรวจสอบทะเบียนกับ อย.</h2>' +
     '<p>ขั้นตอนนี้อาจใช้เวลาประมาณ 30 วินาที ระหว่างนี้สามารถดูข้อมูลยาด้านบนได้ตามปกติ</p></div>';
   host.appendChild(box);
 
@@ -1543,7 +1570,7 @@ function showVerify(box, v, brandId, host) {
 
   box.className = 'notice vfy ' + tone;
   box.innerHTML = svg(icon) +
-    '<div><h4>' + head + '</h4><p>' + body + '</p>' +
+    '<div><h2>' + head + '</h2><p>' + body + '</p>' +
     (extra ? '<div class="vfy-act">' + extra + '</div>' : '') + '</div>';
 
   const retry = $('#vfyRetry', box);
@@ -1681,14 +1708,14 @@ function renderAbout() {
     '</div>' +
 
     '<div style="display:grid; gap:1.1rem">' +
-      '<div class="notice is-ok reveal">' + svg('check-c') + '<div><h4>ขอบเขตของระบบ</h4><ul>' +
+      '<div class="notice is-ok reveal">' + svg('check-c') + '<div><h2>ขอบเขตของระบบ</h2><ul>' +
         '<li>ยาสามัญประจำบ้าน (OTC) ที่ซื้อได้เองโดยไม่ต้องมีใบสั่งแพทย์</li>' +
         '<li>' + DB.categories.length + ' กลุ่มอาการ ได้แก่ ' + DB.categories.map(x => esc(x.short)).join(', ') + '</li>' +
-        '<li>ขนาดยาสำหรับผู้ใหญ่ ไม่ได้แยกขนาดสำหรับเด็กไว้ต่างหาก</li>' +
+        '<li>ขนาดยาแสดงตามที่พิมพ์ไว้บนฉลาก ไม่ได้แยกเก็บขนาดของผู้ใหญ่กับของเด็กเป็นคนละรายการ</li>' +
         '<li>เฉพาะยาน้ำบรรจุขวด และยาเม็ดบรรจุแผง</li>' +
       '</ul></div></div>' +
 
-      '<div class="notice is-danger reveal">' + svg('ban') + '<div><h4>สิ่งที่อยู่นอกขอบเขตของระบบ</h4><ul>' +
+      '<div class="notice is-danger reveal">' + svg('ban') + '<div><h2>สิ่งที่อยู่นอกขอบเขตของระบบ</h2><ul>' +
         '<li>ยาที่ต้องสั่งจ่ายโดยแพทย์</li>' +
         '<li>ยากลุ่มเฉพาะทางอื่น เช่น ยาสำหรับโรคตา ยารักษาแผลไฟไหม้ ยาสำหรับโรคผิวหนัง และยาบรรเทาปวดกล้ามเนื้อ</li>' +
         '<li>สูตรตำรับที่ระบุไว้เฉพาะสำหรับใช้ในเด็ก</li>' +
@@ -1696,7 +1723,7 @@ function renderAbout() {
         '<li>ฉลากที่ชำรุด เลือนราง หรือมีคุณภาพไม่เพียงพอต่อการอ่านด้วย OCR</li>' +
       '</ul></div></div>' +
 
-      '<div class="notice is-warn reveal">' + svg('db') + '<div><h4>แหล่งที่มาของข้อมูล</h4>' +
+      '<div class="notice is-warn reveal">' + svg('db') + '<div><h2>แหล่งที่มาของข้อมูล</h2>' +
         '<p><b>จากฐานข้อมูลทะเบียนยา อย.</b> — ชื่อผลิตภัณฑ์ เลขทะเบียนตำรับยา ชื่อผู้รับอนุญาต ประเภทยาตามกฎหมาย และสถานะทะเบียน</p>' +
         '<p class="mt-2"><b>จัดทำโดยคณะผู้จัดทำ</b> — ชื่อสามัญทางยา ตัวยาสำคัญ ขนาดการใช้ ข้อบ่งใช้ คำเตือน และการจัดหมวดหมู่ตามกลุ่มอาการ ' +
           'จัดเก็บตามสูตรตำรับ เนื่องจากข้อมูลส่วนนี้ไม่ได้แสดงไว้อย่างเป็นระบบในฐานข้อมูลของ อย.</p>' +
@@ -1705,19 +1732,19 @@ function renderAbout() {
           ' · ปัจจุบันมี ' + DB.categories.length + ' กลุ่มอาการ ' + DB.formulations.length + ' สูตรตำรับ และ ' + DB.brands.length + ' ยี่ห้อ</p>' +
       '</div></div>' +
 
-      '<div class="notice reveal">' + svg('eye') + '<div><h4>ความเป็นส่วนตัว</h4><ul>' +
+      '<div class="notice reveal">' + svg('eye') + '<div><h2>ความเป็นส่วนตัว</h2><ul>' +
         '<li>รายการ “ยาที่ดูล่าสุด” จัดเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่เกิน 5 รายการ</li>' +
         '<li>ปุ่มพูดเพื่อค้นหาใช้ระบบฟังเสียงของเบราว์เซอร์ ซึ่งบางเบราว์เซอร์ (เช่น Chrome) ส่งเสียงไปแปลงเป็นข้อความที่เซิร์ฟเวอร์ของผู้ให้บริการ</li>' +
         '<li>ผู้ใช้สามารถเลือกพิมพ์ค้นหาแทนการพูดได้เสมอ</li>' +
       '</ul></div></div>' +
 
-      '<div class="notice reveal">' + svg('link') + '<div><h4>แหล่งอ้างอิง</h4><ul>' +
+      '<div class="notice reveal">' + svg('link') + '<div><h2>แหล่งอ้างอิง</h2><ul>' +
         (m.references || []).map(r =>
           '<li><a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.label) + '</a></li>'
         ).join('') +
       '</ul></div></div>' +
 
-      '<div class="notice is-danger reveal">' + svg('warning') + '<div><h4>ข้อจำกัดความรับผิดชอบ</h4>' +
+      '<div class="notice is-danger reveal">' + svg('warning') + '<div><h2>ข้อจำกัดความรับผิดชอบ</h2>' +
         '<p>ระบบนี้เป็นเครื่องมือต้นแบบเพื่อการศึกษาและช่วยอ่านฉลากยาเท่านั้น <b>ไม่ใช่คำแนะนำทางการแพทย์</b> ' +
         'ข้อมูลที่แสดงอาจไม่ตรงกับฉลากยาฉบับล่าสุดของผลิตภัณฑ์ที่คุณถืออยู่ ' +
         'โปรดอ่านฉลากและเอกสารกำกับยาจากผลิตภัณฑ์จริงเสมอ และปรึกษาแพทย์หรือเภสัชกรก่อนใช้ยา</p>' +
