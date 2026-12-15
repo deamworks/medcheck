@@ -12,6 +12,10 @@
   transition:border-color var(--d1) var(--ez), box-shadow var(--d1) var(--ez)}
 .searchbox input::placeholder{color:var(--ink-3)}
 .searchbox input{caret-color:var(--primary)}
+/*  ซ่อนกากบาทล้างของเบราว์เซอร์ ที่ input type=search สร้างให้เอง
+    หน้านี้มีปุ่มล้างของเราเองอยู่แล้ว ไม่งั้นจะขึ้นกากบาทสองอันซ้อนกัน  */
+.searchbox input::-webkit-search-cancel-button,
+.searchbox input::-webkit-search-decoration{-webkit-appearance:none; appearance:none; display:none}
 .searchbox input:focus{border-color:var(--primary); box-shadow:0 0 0 5px var(--tint); outline:none}
 
 /* ปุ่มล้างและปุ่มไมค์ */
